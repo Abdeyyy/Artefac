@@ -79,11 +79,17 @@ export const SEMANTIC_NETWORK = {
     { from: 'Jalur_Pakelan', to: 'Purworejo', relation: 'tembus_purworejo', laneKey: null, distanceCost: 15 },
     { from: 'Purworejo', to: 'Jalur_Pakelan', relation: 'tembus_magelang', laneKey: null, distanceCost: 15 },
     { from: 'Jalur_Pakelan', to: 'Magelang', relation: 'alternatif_utara', laneKey: null, distanceCost: 16 },
+    { from: 'Jalur_Pakelan', to: 'Yogyakarta', relation: 'tembus_selatan', laneKey: null, distanceCost: 22 },
+    { from: 'Yogyakarta', to: 'Jalur_Pakelan', relation: 'alternatif_pakelan', laneKey: null, distanceCost: 22 },
 
     { from: 'Artos_Timur', to: 'Ringroad_Banyurojo', relation: 'alternatif_timur', laneKey: null, distanceCost: 18 },
     { from: 'Ringroad_Banyurojo', to: 'Yogyakarta', relation: 'tembus_yogyakarta', laneKey: null, distanceCost: 18 },
     { from: 'Yogyakarta', to: 'Ringroad_Banyurojo', relation: 'alternatif_selatan', laneKey: null, distanceCost: 18 },
-    { from: 'Ringroad_Banyurojo', to: 'Artos_Timur', relation: 'tembus_artos', laneKey: null, distanceCost: 18 }
+    { from: 'Ringroad_Banyurojo', to: 'Artos_Timur', relation: 'tembus_artos', laneKey: null, distanceCost: 18 },
+    { from: 'Magelang', to: 'Ringroad_Banyurojo', relation: 'lingkar_timur', laneKey: null, distanceCost: 21 },
+    { from: 'Ringroad_Banyurojo', to: 'Magelang', relation: 'lingkar_utara', laneKey: null, distanceCost: 21 },
+    { from: 'Jalur_Pakelan', to: 'Ringroad_Banyurojo', relation: 'penghubung_lingkar', laneKey: null, distanceCost: 24 },
+    { from: 'Ringroad_Banyurojo', to: 'Jalur_Pakelan', relation: 'penghubung_barat', laneKey: null, distanceCost: 24 }
   ]
 };
 
@@ -121,8 +127,8 @@ export const EXPERT_RULES = [
     name: 'Tren Kenaikan Arus Cepat',
     cf: 0.88,
     category: 'PREDICTION',
-    condition: (ctx) => ctx.trendSlope >= 2.5,
-    diagnosis: () => `Laju pertambahan kendaraan meningkat signifikan (+${'trend'}%/siklus)`,
+    condition: (ctx) => ctx.trendSlope >= 2.0,
+    diagnosis: (ctx) => `Laju pertambahan kendaraan meningkat signifikan (+${Number(ctx.trendSlope || 0).toFixed(1)}%/siklus)`,
     recommendation: () => `Siapkan skema waktu hijau adaptif lebih panjang untuk 10–15 menit mendatang`
   },
   {
@@ -158,8 +164,8 @@ export const EXPERT_RULES = [
     cf: 0.98,
     category: 'SYSTEM',
     condition: (ctx) => ctx.totalDensity === 0 && ctx.state.lampPwm === 0 && ctx.state.binDensity === 0,
-    diagnosis: () => `Semua nilai sensor masih 0 karena ESP32/MQTT belum mengirimkan paket telemetri terbaru`,
-    recommendation: () => `Pastikan perangkat ESP32 atau broker Mosquitto sudah mengirim data ke topik artefac/simpang/artos/telemetry`
+    diagnosis: () => `Semua nilai sensor masih 0 karena node IoT/MQTT belum mengirimkan paket telemetri terbaru`,
+    recommendation: () => `Pastikan perangkat node IoT (ESP8266/Gateway LoRa) atau broker Mosquitto sudah mengirim data ke topik artefac/simpang/artos/telemetry`
   }
 ];
 

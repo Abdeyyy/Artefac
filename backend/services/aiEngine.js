@@ -15,6 +15,10 @@ const dialogueSessions = new Map();
 
 function getSession(sessionId = 'default') {
   if (!dialogueSessions.has(sessionId)) {
+    if (dialogueSessions.size >= 200) {
+      const oldestKey = dialogueSessions.keys().next().value;
+      dialogueSessions.delete(oldestKey);
+    }
     dialogueSessions.set(sessionId, {
       userName: null,
       lastIntent: null,
@@ -68,10 +72,16 @@ function composeLaneReply(laneKey, state, questionType, seed) {
   const isGreen = state.activeLane === laneKey;
 
   if (density === 0) {
-    if (questionType === 'YES_NO') {
-      return `Belum padat kok—sensor di jalur ${frame.nama} masih menunjukkan 0% karena paket data dari ESP32 belum masuk.`;
+    if (!state.lastUpdated) {
+      if (questionType === 'YES_NO') {
+        return `Belum padat kok—sensor di jalur ${frame.nama} masih menunjukkan 0% karena paket data dari node IoT belum masuk.`;
+      }
+      return `Saat ini ${frame.jalan} arah ${frame.nama} masih terbaca 0% (menunggu aliran telemetri IoT), dengan lampu ${isGreen ? 'hijau' : 'merah'}.`;
     }
-    return `Saat ini ${frame.jalan} arah ${frame.nama} masih terbaca 0% (menunggu aliran telemetri ESP32), dengan lampu ${isGreen ? 'hijau' : 'merah'}.`;
+    if (questionType === 'YES_NO') {
+      return `Tidak padat sama sekali—jalur ${frame.nama} saat ini kosong (**0%**) dengan status lampu **${isGreen ? `hijau (${state.greenDuration} detik)` : 'merah'}**.`;
+    }
+    return `Jalur ${frame.jalan} arah ${frame.nama} saat ini terpantau **kosong/lengang (0%)**, dengan status lampu **${isGreen ? `hijau (${state.greenDuration} detik)` : 'merah'}**.`;
   }
 
   const isCongested = density >= 70;
@@ -229,6 +239,12 @@ function composeReply({ nlp, state, prediction, decisionTree, expert, session })
       (startNode === 'Magelang' ? 'Yogyakarta' : startNode === 'Purworejo' ? 'Artos_Timur' : 'Magelang');
     const route = findOptimalRouteAStar(startNode, goalNode, state);
     if (route) {
+      if (route.sameNode) {
+        return {
+          text: `Titik asal dan tujuan kamu sama-sama di **${route.readablePath[0]}**, jadi kamu tidak perlu berpindah jalur.`,
+          models: ['NLP', 'Semantic Network', 'A* Search']
+        };
+      }
       const via = route.readablePath.join(' → ');
       return {
         text: `Kalau berangkat dari ${startNode.replace('_', ' ')} ke ${goalNode.replace('_', ' ')}, hasil algoritma A* menyarankan lewat **${via}** (bobot biaya ${route.totalCost}). ${route.usesBypass ? 'Rute ini sengaja memutar lewat jalur alternatif agar terhindar dari kepadatan di titik simpang utama.' : 'Kondisi di simpang utama masih cukup efisien untuk dilewati langsung.'}`,
@@ -241,7 +257,7 @@ function composeReply({ nlp, state, prediction, decisionTree, expert, session })
   if (topIntent === 'TRAFFIC_PREDICTION') {
     if (!prediction.hasRealData) {
       return {
-        text: `Model prediksi **${prediction.modelName}** sudah siap jalan, tapi karena ESP32/MQTT belum mengirim data kendaraan (semua masih 0%), tren regresi liniernya belum terbentuk. Begitu paket MQTT masuk, proyeksinya langsung keluar otomatis.`,
+        text: `Model prediksi **${prediction.modelName}** sudah siap jalan, tapi karena node IoT/MQTT belum mengirim data kendaraan (semua masih 0%), tren regresi liniernya belum terbentuk. Begitu paket MQTT masuk, proyeksinya langsung keluar otomatis.`,
         models: ['NLP', 'Prediksi Arus (EMA+Regresi)', 'Decision Tree']
       };
     }
@@ -256,7 +272,7 @@ function composeReply({ nlp, state, prediction, decisionTree, expert, session })
     const currVal = state.lanes[laneKey];
 
     return {
-      text: `Dari ${prediction.sampleCount} data historis terakhir, tren arus cenderung **${prediction.trendLabel}**. Dalam **${targetHorizon.minutesAhead} menit lagi**, jalur ${laneName} diproyeksikan bergerak dari ${currVal}% ke sekitar **${predVal}%** (keyakinan ${targetHorizon.confidence}%), dengan rekomendasi lampu hijau ${decisionTree.recommendedGreenSec} detik.`,
+      text: `Dari ${prediction.sampleCount} data historis terakhir, tren arus simpang cenderung **${prediction.trendLabel}** (rata-rata proyeksi ${targetHorizon.avgDensity}%). Dalam **${targetHorizon.minutesAhead} menit lagi**, jalur **${laneName}** diproyeksikan bergerak dari ${currVal}% ke sekitar **${predVal}%** (keyakinan ${targetHorizon.confidence}%), dengan rekomendasi lampu hijau **${decisionTree.recommendedGreenSec} detik**.`,
       models: ['NLP', 'Prediksi Arus (EMA+Regresi)', 'Decision Tree']
     };
   }
@@ -287,7 +303,7 @@ function composeReply({ nlp, state, prediction, decisionTree, expert, session })
     }
     if (!hasAnyData) {
       return {
-        text: `Keempat arah simpang masih terbaca 0% karena belum ada data masuk dari ESP32 lewat MQTT. Sinyal awal berada di arah ${activeFrame.nama}.`,
+        text: `Keempat arah simpang masih terbaca 0% karena belum ada data masuk dari node IoT lewat MQTT. Sinyal awal berada di arah ${activeFrame.nama}.`,
         models: ['NLP']
       };
     }
@@ -301,7 +317,7 @@ function composeReply({ nlp, state, prediction, decisionTree, expert, session })
   if (topIntent === 'LAMP_QUERY') {
     const lux = state.lampPwm * 5;
     if (state.lampPwm === 0 && !hasAnyData) {
-      return { text: 'Nilai PWM lampu jalan masih 0% karena sensor LDR belum mengirim pembaruan dari ESP32.', models: ['NLP'] };
+      return { text: 'Nilai PWM lampu jalan masih 0% karena sensor LDR belum mengirim pembaruan dari node IoT.', models: ['NLP'] };
     }
     return {
       text: state.lampPwm > 30
@@ -314,7 +330,7 @@ function composeReply({ nlp, state, prediction, decisionTree, expert, session })
   // 8. Tempat Sampah
   if (topIntent === 'BIN_QUERY') {
     if (state.binDensity === 0 && !hasAnyData) {
-      return { text: 'Sensor ultrasonik tempat sampah masih 0% (penutup tertutup) menunggu data pertama dari ESP32.', models: ['NLP'] };
+      return { text: 'Sensor ultrasonik tempat sampah masih 0% (penutup tertutup) menunggu data pertama dari node IoT.', models: ['NLP'] };
     }
     return {
       text: `Kapasitas tempat sampah saat ini **${state.binDensity}%** dengan tutup dalam keadaan **${state.binStatus === 'OPEN' ? 'terbuka' : 'tertutup'}**—${state.binDensity >= 80 ? 'sudah penuh dan perlu segera diangkut' : state.binDensity >= 50 ? 'sudah lebih dari setengah' : 'masih aman'}.`,
@@ -326,7 +342,7 @@ function composeReply({ nlp, state, prediction, decisionTree, expert, session })
   if (topIntent === 'GENERAL_ANALYSIS') {
     if (!hasAnyData) {
       return {
-        text: `Semua sistem RADEN sudah aktif, tinggal menunggu kiriman data pertama dari ESP32/MQTT sehingga angka sensor saat ini masih 0%.`,
+        text: `Semua sistem RADEN sudah aktif, tinggal menunggu kiriman data pertama dari node IoT/MQTT sehingga angka sensor saat ini masih 0%.`,
         models: ['NLP', 'Decision Tree']
       };
     }

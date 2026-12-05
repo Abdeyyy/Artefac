@@ -74,9 +74,21 @@ const CORE_KNOWLEDGE = [
   // --- IoT & Teknologi ARTEFAC ---
   {
     id: 'iot-1',
-    topic: 'ESP32 & Mikrokontroler IoT',
-    keywords: ['esp32', 'mikrokontroler', 'microcontroller', 'arduino', 'pin', 'gpio', 'wifi', 'bluetooth'],
-    answer: 'ESP32 adalah mikrokontroler dual-core berdaya rendah yang sudah dilengkapi Wi-Fi dan Bluetooth bawaan. Di proyek IoT seperti ARTEFAC, ESP32 bertugas membaca data dari sensor IR, ultrasonik, dan LDR lalu mengirimkannya secara real-time melalui protokol MQTT.'
+    topic: 'ESP8266, ESP32 & Mikrokontroler IoT',
+    keywords: ['esp8266', 'esp32', 'mikrokontroler', 'microcontroller', 'arduino', 'pin', 'gpio', 'wifi', 'nodemcu'],
+    answer: 'ESP8266 dan ESP32 adalah mikrokontroler berdaya rendah dengan konektivitas Wi-Fi bawaan. Di sistem ARTEFAC, ESP8266 Node Slave membaca sensor IR, ultrasonik, dan LDR lalu mengirimkannya via LoRa ke ESP8266 Gateway yang meneruskannya ke broker MQTT.'
+  },
+  {
+    id: 'iot-lora',
+    topic: 'LoRa (Long Range) & Modul Ra-02 SX1278',
+    keywords: ['lora', 'ra02', 'sx1278', '433', 'mhz', 'nirkabel', 'wireless', 'transceiver', 'crc'],
+    answer: 'LoRa (Long Range) adalah teknologi modulasi radio jarak jauh berdaya rendah. Pada ARTEFAC, modul LoRa Ra-02 (SX1278) bekerja di frekuensi 433 MHz dengan proteksi SyncWord dan CRC untuk mengirim telemetri sensor dan menerima perintah lampu lalu lintas secara real-time antara node jalan dan gateway.'
+  },
+  {
+    id: 'iot-artefac',
+    topic: 'Sistem ARTEFAC & Asisten RADEN',
+    keywords: ['artefac', 'raden', 'smart', 'city', 'dashboard', 'sistem', 'tujuan'],
+    answer: 'ARTEFAC (Artos Real-Time Adaptive Traffic, Automatic Lighting & Waste Control) adalah platform Smart City untuk Simpang Empat Artos Magelang yang memadukan kontrol lampu lalu lintas adaptif, PJU otomatis berbasis LDR, tempat sampah pintar nirsentuh, serta asisten AI lokal bernama RADEN.'
   },
   {
     id: 'iot-2',
@@ -138,19 +150,25 @@ const CORE_KNOWLEDGE = [
   }
 ];
 
+let learnedKnowledgeCache = null;
+
 function loadLearnedKnowledge() {
+  if (learnedKnowledgeCache !== null) return learnedKnowledgeCache;
   try {
     if (fs.existsSync(LEARNED_FILE)) {
       const data = JSON.parse(fs.readFileSync(LEARNED_FILE, 'utf-8'));
-      return Array.isArray(data) ? data : [];
+      learnedKnowledgeCache = Array.isArray(data) ? data : [];
+      return learnedKnowledgeCache;
     }
   } catch {
     // Abaikan jika file belum valid
   }
-  return [];
+  learnedKnowledgeCache = [];
+  return learnedKnowledgeCache;
 }
 
 function saveLearnedKnowledge(items) {
+  learnedKnowledgeCache = items;
   try {
     const dir = path.dirname(LEARNED_FILE);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });

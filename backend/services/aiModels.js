@@ -137,7 +137,7 @@ export function runExpertSystem(state, predictionSummary = null) {
   for (const rule of EXPERT_RULES) {
     try {
       if (rule.condition(context)) {
-        const diag = rule.diagnosis(context).replace("'trend'", String((context.trendSlope || 0).toFixed(1)));
+        const diag = rule.diagnosis(context);
         const rec = rule.recommendation(context);
         firedRules.push({
           id: rule.id,
@@ -154,6 +154,8 @@ export function runExpertSystem(state, predictionSummary = null) {
       // Abaikan rule error
     }
   }
+
+  firedRules.sort((a, b) => b.cf - a.cf);
 
   return {
     firedRules,
@@ -178,6 +180,16 @@ function heuristic(nodeA, nodeB) {
 export function findOptimalRouteAStar(startNode, goalNode, state) {
   if (!SEMANTIC_NETWORK.nodes[startNode] || !SEMANTIC_NETWORK.nodes[goalNode]) {
     return null;
+  }
+
+  if (startNode === goalNode) {
+    return {
+      path: [startNode],
+      readablePath: [SEMANTIC_NETWORK.nodes[startNode].label],
+      totalCost: 0,
+      usesBypass: false,
+      sameNode: true
+    };
   }
 
   const openSet = new Set([startNode]);
@@ -250,29 +262,40 @@ function computeLinearSlopeAndEMA(series) {
   if (!series || series.length === 0) return { slope: 0, ema: 0, variance: 0 };
   const n = series.length;
 
-  // Exponential Moving Average (alpha = 0.4)
+  // Exponential Moving Average (alpha = 0.35 untuk meredam jitter sensor)
+  const alpha = 0.35;
   let ema = series[0];
   for (let i = 1; i < n; i++) {
-    ema = 0.4 * series[i] + 0.6 * ema;
+    ema = alpha * series[i] + (1 - alpha) * ema;
   }
 
   if (n < 2) return { slope: 0, ema, variance: 0 };
 
-  // Ordinary Least Squares Linear Regression Slope
-  let sumX = 0;
-  let sumY = 0;
-  let sumXY = 0;
-  let sumXX = 0;
-  for (let i = 0; i < n; i++) {
-    sumX += i;
-    sumY += series[i];
-    sumXY += i * series[i];
-    sumXX += i * i;
-  }
-  const denom = n * sumXX - sumX * sumX;
-  const slope = denom === 0 ? 0 : (n * sumXY - sumX * sumY) / denom;
+  // Pre-smoothing ringan 3-titik agar lonjakan sesaat tidak merusak gradien tren
+  const smoothed = series.map((val, i) => {
+    if (n < 3 || i === 0 || i === n - 1) return val;
+    return 0.25 * series[i - 1] + 0.5 * val + 0.25 * series[i + 1];
+  });
 
-  const mean = sumY / n;
+  // Weighted Linear Regression (bobot linier lebih besar pada sampel terbaru)
+  let sumW = 0;
+  let sumWX = 0;
+  let sumWY = 0;
+  let sumWXY = 0;
+  let sumWXX = 0;
+  for (let i = 0; i < n; i++) {
+    const w = i + 1;
+    const y = smoothed[i];
+    sumW += w;
+    sumWX += w * i;
+    sumWY += w * y;
+    sumWXY += w * i * y;
+    sumWXX += w * i * i;
+  }
+  const denom = sumW * sumWXX - sumWX * sumWX;
+  const slope = denom === 0 ? 0 : (sumW * sumWXY - sumWX * sumWY) / denom;
+
+  const mean = series.reduce((a, b) => a + b, 0) / n;
   const variance = series.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / n;
 
   return { slope, ema, variance };

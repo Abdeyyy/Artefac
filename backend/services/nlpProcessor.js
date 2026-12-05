@@ -5,24 +5,25 @@
  */
 
 const SLANG_MAP = {
-  ga: 'tidak', gak: 'tidak', nggak: 'tidak', gk: 'tidak', kagak: 'tidak',
-  gmn: 'bagaimana', gimana: 'bagaimana', gmna: 'bagaimana',
-  knp: 'kenapa', napa: 'kenapa', mengapa: 'kenapa',
+  ga: 'tidak', gak: 'tidak', nggak: 'tidak', gk: 'tidak', kagak: 'tidak', ndak: 'tidak',
+  gmn: 'bagaimana', gimana: 'bagaimana', gmna: 'bagaimana', gmana: 'bagaimana',
+  knp: 'kenapa', knpa: 'kenapa', napa: 'kenapa', mengapa: 'kenapa',
   brp: 'berapa', brpa: 'berapa',
   dr: 'dari', dmn: 'dimana', dmana: 'dimana',
-  yg: 'yang', dgn: 'dengan', sm: 'sama', utk: 'untuk', buat: 'untuk',
-  skrg: 'sekarang', skr: 'sekarang', skg: 'sekarang',
+  yg: 'yang', dgn: 'dengan', sm: 'sama', utk: 'untuk', buat: 'untuk', dlm: 'dalam',
+  skrg: 'sekarang', skr: 'sekarang', skg: 'sekarang', skrang: 'sekarang',
   bsk: 'besok', ntar: 'nanti', ntr: 'nanti', tar: 'nanti',
-  lalin: 'lalu lintas', macetnya: 'macet', padet: 'padat',
+  lalin: 'lalu lintas', macetnya: 'macet', padet: 'padat', rame: 'ramai',
   jogja: 'yogyakarta', yogya: 'yogyakarta',
   mgl: 'magelang', pwr: 'purworejo',
   tong: 'sampah', bak: 'sampah',
   pju: 'lampu', cahaya: 'lampu', penerangan: 'lampu',
   makasih: 'terima kasih', mksh: 'terima kasih', trims: 'terima kasih', thanks: 'terima kasih',
-  halo: 'halo', hai: 'halo', hi: 'halo', hei: 'halo',
+  halo: 'halo', hai: 'halo', hi: 'halo', hei: 'halo', pagii: 'pagi',
   siapa: 'siapa', km: 'kamu', kmu: 'kamu', lu: 'kamu', lo: 'kamu', anda: 'kamu',
-  bisa: 'bisa', apaan: 'apa', ngapain: 'apa',
-  mnt: 'menit', mntnya: 'menit',
+  bs: 'bisa', dpt: 'dapat', udh: 'sudah', sdh: 'sudah', blm: 'belum', tlg: 'tolong',
+  apaan: 'apa', ngapain: 'apa',
+  mnt: 'menit', mntnya: 'menit', dtk: 'detik',
   aku: 'saya', gw: 'saya', gue: 'saya', aq: 'saya'
 };
 
@@ -32,9 +33,16 @@ const STOPWORDS = new Set([
   'tolong', 'coba', 'kira', 'kalau', 'kalo', 'misal', 'bila', 'jika', 'apakah', 'saya', 'kamu'
 ]);
 
+const PROTECTED_STEMS = new Set([
+  'jalan', 'aman', 'hujan', 'macet', 'padat', 'lancar', 'sepi', 'terang', 'gelap',
+  'sampah', 'lampu', 'sinyal', 'rute', 'arah', 'utara', 'selatan', 'timur', 'barat',
+  'magelang', 'yogyakarta', 'purworejo', 'artos', 'raden', 'artefac', 'pakelan'
+]);
+
 function stemIndo(word) {
-  let w = word;
-  w = w.replace(/(nya|lah|kah|tah)$/, '');
+  if (PROTECTED_STEMS.has(word)) return word;
+  let w = word.replace(/(nya|lah|kah|tah)$/, '');
+  if (PROTECTED_STEMS.has(w)) return w;
   if (w.length > 5) {
     w = w.replace(/(kan|an|i)$/, '');
   }
@@ -46,7 +54,9 @@ function stemIndo(word) {
 
 export function preprocessText(text) {
   const rawLower = text.toLowerCase().replace(/[^\w\s?%+\-*/.=,]/g, ' ').replace(/\s+/g, ' ').trim();
-  const cleanWords = text.toLowerCase().replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  // Normalisasi "a*" menjadi "astar" sebelum strip tanda baca agar algoritma A* dikenali
+  const starNormalized = text.toLowerCase().replace(/\ba\*/g, 'astar');
+  const cleanWords = starNormalized.replace(/[^\w\s]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
   const normalizedWords = cleanWords.map((w) => SLANG_MAP[w] || w);
   const flatWords = normalizedWords.join(' ').split(' ').filter(Boolean);
   const filtered = flatWords.filter((w) => !STOPWORDS.has(w));
@@ -125,16 +135,16 @@ export function extractEntities(prep, sessionContext = {}) {
   const text = prep.normalized;
   let matchedLane = null;
 
-  if (text.includes('utara') || text.includes('magelang')) matchedLane = 'utara';
-  else if (text.includes('selatan') || text.includes('yogyakarta')) matchedLane = 'selatan';
-  else if (text.includes('barat') || text.includes('purworejo') || text.includes('215')) matchedLane = 'barat';
+  if (text.includes('utara') || text.includes('magelang') || text.includes('sudirman')) matchedLane = 'utara';
+  else if (text.includes('selatan') || text.includes('yogyakarta') || text.includes('mertoyudan')) matchedLane = 'selatan';
+  else if (text.includes('barat') || text.includes('purworejo') || text.includes('215') || text.includes('sarwo')) matchedLane = 'barat';
   else if (text.includes('timur') || text.includes('soekarno') || text.includes('semarang')) matchedLane = 'timur';
 
   const nodeAliases = [
-    { keys: ['magelang', 'utara'], node: 'Magelang' },
-    { keys: ['yogyakarta', 'selatan'], node: 'Yogyakarta' },
-    { keys: ['purworejo', 'barat', 'borobudur'], node: 'Purworejo' },
-    { keys: ['timur', 'artos', 'semarang', 'soekarno'], node: 'Artos_Timur' }
+    { keys: ['magelang', 'utara', 'sudirman'], node: 'Magelang' },
+    { keys: ['yogyakarta', 'selatan', 'mertoyudan', 'muntilan'], node: 'Yogyakarta' },
+    { keys: ['purworejo', 'barat', 'borobudur', 'salaman', '215', 'sarwo'], node: 'Purworejo' },
+    { keys: ['timur', 'artos', 'semarang', 'secang', 'soekarno'], node: 'Artos_Timur' }
   ];
 
   const foundNodes = [];
@@ -159,16 +169,29 @@ export function extractEntities(prep, sessionContext = {}) {
     text.includes('terus') ||
     text.includes('selanjutnya') ||
     text.includes('maksudnya') ||
+    /^(kalau|kalo|bagaimana dengan)\b/.test(text) ||
     prep.tokens.length <= 2;
 
   if (!matchedLane && isFollowUp && sessionContext.lastLane) {
     matchedLane = sessionContext.lastLane;
   }
 
+  // Deteksi urutan terbalik: "ke <tujuan> dari <asal>"
+  let routeOrigin = foundNodes.length >= 1 ? foundNodes[0].node : null;
+  let routeGoal = foundNodes.length >= 2 ? foundNodes[1].node : null;
+  if (foundNodes.length >= 2) {
+    const posKe = text.indexOf(' ke ');
+    const posDari = text.indexOf(' dari ');
+    if (posKe !== -1 && posDari !== -1 && posKe < posDari) {
+      routeGoal = foundNodes[0].node;
+      routeOrigin = foundNodes[1].node;
+    }
+  }
+
   return {
     matchedLane,
-    routeOrigin: foundNodes.length >= 2 ? foundNodes[0].node : foundNodes.length === 1 ? foundNodes[0].node : null,
-    routeGoal: foundNodes.length >= 2 ? foundNodes[1].node : null,
+    routeOrigin,
+    routeGoal,
     horizonMinutes,
     isFollowUp,
     questionType: detectQuestionType(text)
@@ -180,15 +203,22 @@ export function analyzeNLP(userQuery, sessionContext = {}) {
   const allTerms = [...new Set([...prep.filtered, ...prep.stemmed, ...prep.tokens])];
   const entities = extractEntities(prep, sessionContext);
 
+  const isTrafficLightQuery =
+    prep.normalized.includes('hijau') ||
+    prep.normalized.includes('merah') ||
+    prep.normalized.includes('kuning') ||
+    prep.normalized.includes('lalu lintas') ||
+    prep.normalized.includes('apill');
+
   const scores = {};
   for (const [intent, vocab] of Object.entries(INTENT_CORPUS)) {
     let sim = cosineSimilarity(allTerms, vocab);
 
-    if (intent === 'LAMP_QUERY' && prep.normalized.includes('lampu') && !prep.normalized.includes('hijau') && !prep.normalized.includes('merah')) {
+    if (intent === 'LAMP_QUERY' && prep.normalized.includes('lampu') && !isTrafficLightQuery) {
       sim += 0.3;
     }
-    if (intent === 'TRAFFIC_STATUS' && entities.matchedLane && !prep.normalized.includes('rute') && !prep.normalized.includes('lewat') && !prep.normalized.includes('apa itu')) {
-      sim += 0.22;
+    if (intent === 'TRAFFIC_STATUS' && (entities.matchedLane || isTrafficLightQuery) && !prep.normalized.includes('rute') && !prep.normalized.includes('lewat') && !prep.normalized.includes('apa itu')) {
+      sim += 0.24;
     }
     if (intent === 'ROUTE_SEARCH' && (entities.routeGoal || prep.normalized.includes('lewat mana') || prep.normalized.includes('rute') || prep.normalized.includes('alternatif'))) {
       sim += 0.35;
@@ -207,16 +237,16 @@ export function analyzeNLP(userQuery, sessionContext = {}) {
   let topIntent = ranked[0][0];
   let topScore = ranked[0][1];
 
-  // Jika menanyakan definisi ("apa itu decision tree", "jelaskan nlp"), arahkan ke GENERAL_QA bukan intent sensor
-  if (/^(apa itu|jelaskan|pengertian|definisi|bagaimana cara kerja)\b/.test(prep.normalized) && !entities.matchedLane) {
+  // Jika menanyakan definisi ("apa itu decision tree", "jelaskan simpang artos"), arahkan ke GENERAL_QA
+  if (/^(apa itu|jelaskan|pengertian|definisi|bagaimana cara kerja)\b/.test(prep.normalized) && !prep.normalized.includes('kepadatan') && !prep.normalized.includes('durasi')) {
     topIntent = 'GENERAL_QA';
-    topScore = 0.7;
+    topScore = 0.72;
   }
 
-  // Follow-up pendek ke konteks sebelumnya
-  if (topScore < 0.14 && sessionContext.lastIntent && entities.isFollowUp) {
+  // Follow-up pendek ke konteks sebelumnya (misal: "kalau timur?", "terus?")
+  if (entities.isFollowUp && sessionContext.lastIntent && (topScore < 0.25 || /^(kalau|kalo|bagaimana dengan)\b/.test(prep.normalized))) {
     topIntent = sessionContext.lastIntent;
-    topScore = 0.45;
+    topScore = Math.max(topScore, 0.48);
   }
 
   if (topScore < 0.16) {
