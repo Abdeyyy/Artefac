@@ -8,4 +8,8 @@ export default defineConfig({
     port: 3000,
     host: true,
   },
+  build: {
+    target: 'es2020',
+    cssCodeSplit: true,
+  },
 })
