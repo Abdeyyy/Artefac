@@ -122,7 +122,7 @@ const defaultState: TelemetryState = {
   binStatus: 'CLOSED'
 };
 
-export const useSocketTelemetry = (serverUrl = 'http://localhost:5000') => {
+export const useSocketTelemetry = (serverUrl = window.location.origin) => {
   const [telemetry, setTelemetry] = useState<TelemetryState>(defaultState);
   const [isConnected, setIsConnected] = useState<boolean>(false);
 

@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 
-const API_URL = 'http://localhost:5000/api/auth'
+const API_URL = '/api/auth'
 const TOKEN_KEY = 'artefac_token'
 const USER_KEY = 'artefac_user'
 

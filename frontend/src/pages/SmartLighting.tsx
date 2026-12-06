@@ -56,7 +56,7 @@ export default function SmartLighting() {
               valPJU: mode === 'ON' ? 1 : 0,
               reason: `PJU ${mode === 'ON' ? 'dinyalakan' : 'dimatikan'} manual dari Dashboard`
             }
-      await fetch('http://localhost:5000/api/telemetry/traffic-override', {
+      await fetch('/api/telemetry/traffic-override', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
